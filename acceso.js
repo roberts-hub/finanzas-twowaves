@@ -1,5 +1,5 @@
 globalThis.TW_ACCESO = (() => {
-  const { cliente, hoja } = globalThis.TW_CONFIG, PERMISO = 'https://www.googleapis.com/auth/spreadsheets.readonly';
+  const { cliente, hoja, dominio } = globalThis.TW_CONFIG, PERMISO = 'https://www.googleapis.com/auth/spreadsheets.readonly', REGRESO = location.origin + '/entrada.html', GOOGLE = 'https://accounts.google.com/o/oauth2/v2/auth';
   const AVISOS = {
     salida: 'Sesión cerrada.',
     vencida: 'La sesión terminó por seguridad. Vuelve a entrar.',
@@ -8,26 +8,60 @@ globalThis.TW_ACCESO = (() => {
   };
   const $ = id => document.getElementById(id);
   const decir = t => { $('puerta-t').textContent = t || ''; };
-  const guardar = v => { try { v ? sessionStorage.setItem('tw-aviso', v) : sessionStorage.removeItem('tw-aviso'); } catch {} };
-  const leerAviso = () => { try { return sessionStorage.getItem('tw-aviso') || ''; } catch { return ''; } };
-  let llave = '', vence = 0, reloj = 0, pide = null, elegir = false, alEntrar = () => {};
+  const caja = (al, k) => ({ lee: () => { try { return al().getItem(k) || ''; } catch { return ''; } }, pon: v => { try { v ? al().setItem(k, v) : al().removeItem(k); } catch {} } });
+  const recuerdo = caja(() => localStorage, 'tw-recordar'), aviso = caja(() => sessionStorage, 'tw-aviso'), ida = caja(() => sessionStorage, 'tw-ida'), pausa = caja(() => sessionStorage, 'tw-pausa');
+  const seccion = () => (/^#[a-z]{3,20}$/.test(location.hash) ? location.hash : '');
+  let llave = '', vence = 0, entro = 0, reloj = 0, espera = 0, elegir = false, alEntrar = () => {};
 
-  function cerrar(motivo) { llave = ''; vence = 0; clearTimeout(reloj); guardar(motivo); $('app').hidden = true; $('app').replaceChildren(); $('ficha').remove(); location.reload(); }
+  function cerrar(motivo) {
+    if (motivo === 'salida' || motivo === 'negada') recuerdo.pon('');
+    if (motivo !== 'vencida' || Date.now() - entro < 6e4) pausa.pon('1');
+    llave = ''; vence = 0; clearTimeout(reloj); aviso.pon(motivo); $('app').hidden = true; $('app').replaceChildren(); $('ficha').remove(); location.reload();
+  }
   const viva = () => !!llave && Date.now() < vence;
 
-  function recibir(q) {
-    $('entrar').disabled = false;
-    if (!q || q.error || !q.access_token) return decir(q && q.error === 'access_denied' ? 'Google no autorizó el acceso con esta cuenta.' : 'No se pudo entrar. Intenta de nuevo.');
-    if (!google.accounts.oauth2.hasGrantedAllScopes(q, PERMISO)) { elegir = true; return decir('Falta aceptar el permiso de lectura de Google Sheets. Entra de nuevo y márcalo.'); }
-    const seg = Math.min(3600, Number(q.expires_in) || 0) - 60; if (seg <= 0) return decir('No se pudo entrar. Intenta de nuevo.');
-    llave = q.access_token; vence = Date.now() + seg * 1000; reloj = setTimeout(() => cerrar('vencida'), seg * 1000);
-    guardar(''); $('puerta').remove(); $('app').hidden = false; alEntrar();
+  async function ir(sola) {
+    $('entrar').disabled = true; decir('Entrando…'); if (sola) await portero();
+    const s = [...crypto.getRandomValues(new Uint8Array(24))].map(x => x.toString(16).padStart(2, '0')).join(''), cuenta = recuerdo.lee();
+    ida.pon(JSON.stringify({ s, sola, v: seccion(), t: Date.now() }));
+    if (!ida.lee()) return decir('El navegador no permite entrar en este modo. Abre la página en una ventana normal.');
+    const q = new URLSearchParams({ client_id: cliente, redirect_uri: REGRESO, response_type: sola ? 'token' : 'code id_token', response_mode: 'fragment', scope: 'openid ' + PERMISO, include_granted_scopes: 'false', state: s, hd: dominio });
+    if (!sola) q.set('nonce', s);
+    if (!elegir && /^\d{5,30}$/.test(cuenta)) q.set('login_hint', cuenta);
+    if (sola) q.set('prompt', 'none'); else if (elegir) q.set('prompt', 'select_account');
+    location.replace(GOOGLE + '?' + q);
+    if (sola) espera = setTimeout(() => { $('entrar').disabled = false; decir('Google tardó en responder. Toca el botón para entrar.'); }, 15e3);
   }
-  function preparar() {
-    const g = globalThis.google && google.accounts && google.accounts.oauth2; if (!g || pide) return;
-    pide = g.initTokenClient({ client_id: cliente, scope: PERMISO, include_granted_scopes: false, callback: recibir,
-      error_callback: e => { $('entrar').disabled = false; decir(e && e.type === 'popup_failed_to_open' ? 'El navegador bloqueó la ventana de Google. Permite las ventanas emergentes de este sitio.' : 'Se cerró la ventana de Google antes de terminar.'); } });
-    $('entrar').disabled = false;
+  const pasa = (p, ms) => Promise.race([p, new Promise(ok => setTimeout(ok, ms))]);
+  async function portero() {
+    const w = navigator.serviceWorker; if (!w) return;
+    try { await pasa(w.register('/portero.js', { updateViaCache: 'none' }), 4000); if (!w.controller) await pasa(new Promise(ok => w.addEventListener('controllerchange', ok, { once: true })), 2500); } catch {}
+  }
+  function respuesta(texto) {
+    const q = new URLSearchParams(texto); let i = null; try { i = JSON.parse(ida.lee()); } catch {}
+    if (!i || typeof i.s !== 'string' || i.s.length !== 48 || q.get('state') !== i.s || Date.now() - i.t > 9e5) return null;
+    ida.pon(''); return { q, sola: i.sola, v: /^#[a-z]{3,20}$/.test(i.v) ? i.v : '' };
+  }
+  function volver() {
+    const t = location.hash.slice(1), hay = /(^|&)(access_token|code|error|state)=/.test(t); if (!hay && location.pathname !== '/entrada.html') return null;
+    const x = hay ? respuesta(t) : null; if (hay) ida.pon(''); history.replaceState(null, '', '/' + (x ? x.v : '')); return x;
+  }
+  function escuchar() {
+    navigator.serviceWorker?.addEventListener('message', e => { const x = !llave && typeof e.data === 'string' ? respuesta(e.data) : null; e.ports[0]?.postMessage(!!x); if (x) recibir(x); });
+  }
+  function recibir({ q, sola }) {
+    clearTimeout(espera); $('entrar').disabled = false;
+    if (!sola && q.get('code')) { elegir = false; pausa.pon(''); recuerdo.pon(numero(q.get('id_token'), q.get('state')) || '1'); return void ir(true); }
+    const k = q.get('access_token'), e = q.get('error');
+    if (!k) { pausa.pon('1'); return decir(sola ? 'Toca el botón para entrar con Google.' : e === 'access_denied' ? 'Google no autorizó el acceso con esta cuenta.' : 'No se pudo entrar. Intenta de nuevo.'); }
+    if (!(q.get('scope') || '').split(' ').includes(PERMISO)) { elegir = true; pausa.pon('1'); return decir('Falta aceptar el permiso de lectura de Google Sheets. Entra de nuevo y márcalo.'); }
+    const seg = Math.min(3600, Number(q.get('expires_in')) || 0) - 60; if (seg <= 0) return decir('No se pudo entrar. Intenta de nuevo.');
+    llave = k; entro = Date.now(); vence = entro + seg * 1000; reloj = setTimeout(() => cerrar('vencida'), seg * 1000);
+    aviso.pon(''); pausa.pon(''); if (!recuerdo.lee()) recuerdo.pon('1');
+    $('puerta').remove(); $('app').hidden = false; alEntrar(); return true;
+  }
+  function numero(t, nonce) {
+    try { const d = JSON.parse(atob(t.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))); return d.nonce === nonce && d.aud === cliente && /^\d{5,30}$/.test(d.sub) ? d.sub : ''; } catch { return ''; }
   }
 
   async function leer(rangos) {
@@ -44,11 +78,17 @@ globalThis.TW_ACCESO = (() => {
   function iniciar(fn) {
     alEntrar = fn;
     if (self !== top) { document.body.replaceChildren(); return; }
-    const a = leerAviso(); if (AVISOS[a]) decir(AVISOS[a]); if (a === 'negada') elegir = true; guardar('');
     addEventListener('pageshow', e => { if (e.persisted) location.reload(); });
+    addEventListener('storage', e => { if ((e.key === 'tw-recordar' || e.key === null) && !recuerdo.lee() && viva()) cerrar('salida'); });
     if (!/^\d+-[\w]+\.apps\.googleusercontent\.com$/.test(cliente)) return decir('El acceso todavía no está configurado.');
-    $('entrar').addEventListener('click', () => { if (!pide) return; decir(''); $('entrar').disabled = true; pide.requestAccessToken({ prompt: elegir ? 'select_account' : '' }); });
-    const s = document.createElement('script'); s.src = 'https://accounts.google.com/gsi/client'; s.async = true; s.onload = preparar; s.onerror = () => decir('No se pudo cargar la entrada de Google. Revisa tu conexión y recarga la página.'); document.head.append(s);
+    escuchar(); $('entrar').addEventListener('click', () => ir(false)); $('entrar').disabled = false;
+    const v = volver(); if (v) return void recibir(v);
+    const a = aviso.lee(); aviso.pon(''); if (a === 'negada') elegir = true;
+    if (recuerdo.lee() && !pausa.lee() && navigator.onLine) {
+      decir('Entrando…'); const va = () => { if (document.hidden) return; document.removeEventListener('visibilitychange', va); ir(true); };
+      if (document.hidden) document.addEventListener('visibilitychange', va); else ir(true); return;
+    }
+    if (AVISOS[a]) decir(AVISOS[a]);
   }
   return Object.freeze({ iniciar, leer, viva, salir: () => cerrar('salida') });
 })();
