@@ -7,6 +7,7 @@
 .google:hover{background:#1E1F20}.google:disabled{opacity:.55;cursor:default}
 .google svg{width:18px;height:18px}
 #puerta-t{font-size:14px;line-height:20px;color:var(--amar-t)}#puerta-t:not(:empty){margin-top:16px}
+.google[hidden]{display:none}
 :root{color-scheme:dark;--fondo:#0B0B0B;--panel:#101010;--card:#171717;--ficha:#1F1F1F;--alto:#2A2A2A;--linea:#222222;--linea2:#333333;
 --texto:#F0F0F0;--suave:#A8A8A8;--tenue:#8A8A8A;--crema:#D6D6D6;--crema2:#8C8C8C;--crema-b:rgba(255,255,255,.035);
 --coral:#E6E6E6;--coral-t:#F0F0F0;--coral-b:rgba(255,255,255,.1);
