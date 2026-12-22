@@ -163,7 +163,9 @@
       if (uf) { const el = s('text', { x: x(uf), y: H - 8, 'text-anchor': 'end' }, etq(xs[uf])); if (libre) el.setAttribute('x', W - 20); textos.push({ el, x: x(uf) - (libre ? 48 : 36) }); }
       xs.forEach((d, k) => { if (k % cada || x(k) > W - 30 || (uf && (x(k) > x(uf) - (pinta.paso || 74) || (k && x(k) - 16 < x(0) + etq(xs[0]).length * 7.2 + (libre ? 12 : 0))))) return; const el = s('text', { x: x(k), y: H - 8, 'text-anchor': k ? 'middle' : 'start' }, etq(d)); if (libre && !k) el.setAttribute('x', 20); textos.push({ el, x: k ? x(k) - 18 : x(k) }); });
       g = s('g'); const res = pinta({ xs, x, y, W, H, izq, ancho, tope }); donde = res.donde; puntos = res.puntos;
-      svg.replaceChildren(...eje, ...textos.map(t => t.el), ...res.capas, g); marcar(i);
+      svg.replaceChildren(...eje, ...textos.map(t => t.el), ...res.capas, g);
+      for (const e of [punta, pie]) e.style.transition = 'none';
+      marcar(i); caja.offsetWidth; for (const e of [punta, pie]) e.style.transition = '';
     };
     const cerca = e => { const px = e.clientX - caja.getBoundingClientRect().left; let m = pinta.pri || 0; xs.forEach((_, k) => { if (k <= ult && k >= m && Math.abs(donde(k)[0] - px) < Math.abs(donde(m)[0] - px)) m = k; }); if (m !== i) marcar(m); pinta.mira?.(xs[m]); };
     const soltar = () => { marcar(reposo); pinta.mira?.(null); };
