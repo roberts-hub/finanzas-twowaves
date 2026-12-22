@@ -204,9 +204,8 @@ globalThis.TW = (() => {
     for (const e of eventos.filter(e => e.eq && (e.eq.falta.length || !e.eq.roles.length)).slice(0, 2)) out.push({ titulo: e.eq.roles.length ? `${n(e.eq.falta.length, 'integrante', 'integrantes')} por asignar en ${e.nombre}` : `Equipo sin definir en ${e.nombre}`, detalle: `Evento ${cuando(e.fecha, hoy)}${e.eq.falta.length ? ': ' + e.eq.falta.map(f => f.rol.toLowerCase()).join(', ') : ''}`, tipo: 'alerta', ir: '#eventos' });
     for (const e of eventos.filter(pronto).slice(0, 2)) out.push({ titulo: e.nombre, detalle: `Evento ${cuando(e.fecha, hoy)}`, tipo: 'evento', proyecto: e.nombre });
     const ea = entregas.filter(x => x.atrasada), sin = pagos.filter(x => x.quien === SIN_PROV);
-    if (ea.length) out.push({ titulo: n(ea.length, 'entrega atrasada', 'entregas atrasadas'), detalle: `${ea[0].nombre}, ${cuando(ea[0].fecha, hoy)}`, tipo: 'entrega', proyecto: ea[0].nombre });
-    for (const c of cobros.filter(x => !x.evento || x.evento < hoy).slice(0, 2)) out.push({ titulo: `${dinero(c.monto)} por cobrar a ${comercial(c.quien)}`, detalle: c.proyecto, tipo: 'cobro', vista: 'clientes', id: c.quien });
-    if (pagos.length) out.push({ titulo: `${dinero(suma(pagos, x => x.monto))} por pagar`, detalle: `${n(pagos.length, 'pago pendiente', 'pagos pendientes')} de ${n(new Set(pagos.map(x => x.proyecto)).size, 'proyecto', 'proyectos')}`, tipo: 'pago', ir: '#proveedores' });
+    if (ea.length) out.push({ titulo: n(ea.length, 'entrega atrasada', 'entregas atrasadas'), detalle: `${cuando(ea[0].fecha, hoy).replace(/^h/, 'H')}, ${ea[0].nombre}`, tipo: 'entrega', proyecto: ea[0].nombre });
+    for (const c of cobros.filter(x => !x.evento || x.evento < hoy).slice(0, 2)) out.push({ titulo: `${dinero(c.monto)} por cobrar`, detalle: `${comercial(c.quien)}, ${c.proyecto}`, tipo: 'cobro', vista: 'clientes', id: c.quien });
     if (sin.length) out.push({ titulo: `${dinero(suma(sin, x => x.monto))} sin proveedor asignado`, detalle: n(sin.length, 'pago pendiente', 'pagos pendientes'), tipo: 'alerta', vista: 'proveedores', id: SIN_PROV });
     return out.slice(0, 5);
   }

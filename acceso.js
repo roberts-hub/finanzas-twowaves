@@ -10,7 +10,8 @@ globalThis.TW_ACCESO = (() => {
   const decir = t => { $('puerta-t').textContent = t || ''; };
   const caja = (al, k) => ({ lee: () => { try { return al().getItem(k) || ''; } catch { return ''; } }, pon: v => { try { v ? al().setItem(k, v) : al().removeItem(k); } catch {} } });
   const recuerdo = caja(() => localStorage, 'tw-recordar'), aviso = caja(() => sessionStorage, 'tw-aviso'), ida = caja(() => sessionStorage, 'tw-ida'), pausa = caja(() => sessionStorage, 'tw-pausa'), visto = caja(() => sessionStorage, 'tw-visto'), intentos = caja(() => sessionStorage, 'tw-intentos');
-  const boton = si => { $('entrar').hidden = !si; $('entrar').disabled = !si; };
+  const ver = puerta => { $('puerta').hidden = !puerta; $('app').hidden = puerta; };
+  const boton = si => { $('entrar').hidden = !si; $('entrar').disabled = !si; if (si) ver(true); };
   const seccion = () => (/^#[a-z]{3,20}$/.test(location.hash) ? location.hash : '');
   let llave = '', vence = 0, entro = 0, reloj = 0, espera = 0, elegir = false, alEntrar = () => {};
 
@@ -23,8 +24,8 @@ globalThis.TW_ACCESO = (() => {
 
   const cuantos = () => { const [n, t] = intentos.lee().split(' ').map(Number); return n && Date.now() - t < 8e3 ? n : 0; };
   async function ir(sola, toque) {
-    boton(false); decir('Entrando…'); if (toque) { visto.pon('1'); intentos.pon(''); } else intentos.pon(cuantos() + 1 + ' ' + Date.now());
-    if (sola) await portero();
+    boton(false); decir('Entrando…'); if (!toque) ver(false); if (toque) { visto.pon('1'); intentos.pon(''); } else intentos.pon(cuantos() + 1 + ' ' + Date.now());
+    if (sola) await Promise.all([portero(), cargada()]);
     const s = [...crypto.getRandomValues(new Uint8Array(24))].map(x => x.toString(16).padStart(2, '0')).join(''), cuenta = recuerdo.lee();
     ida.pon(JSON.stringify({ s, sola, v: seccion(), t: Date.now() }));
     if (!ida.lee()) return boton(true), decir('El navegador no permite entrar en este modo. Abre la página en una ventana normal.');
@@ -36,6 +37,7 @@ globalThis.TW_ACCESO = (() => {
     if (sola) espera = setTimeout(() => { boton(true); decir('Google tardó en responder. Toca el botón para entrar.'); }, 15e3);
   }
   const pasa = (p, ms) => Promise.race([p, new Promise(ok => setTimeout(ok, ms))]);
+  const cargada = () => (document.readyState === 'complete' ? null : pasa(new Promise(ok => addEventListener('load', () => setTimeout(ok), { once: true })), 2000));
   async function portero() {
     const w = navigator.serviceWorker; if (!w) return;
     try { await pasa(w.register('/portero.js', { updateViaCache: 'none' }), 4000); if (!w.controller) await pasa(new Promise(ok => w.addEventListener('controllerchange', ok, { once: true })), 2500); } catch {}
@@ -85,12 +87,12 @@ globalThis.TW_ACCESO = (() => {
     if (self !== top) { document.body.replaceChildren(); return; }
     addEventListener('pageshow', e => { if (e.persisted) location.reload(); });
     addEventListener('storage', e => { if ((e.key === 'tw-recordar' || e.key === null) && (toco() || !recuerdo.lee()) && viva()) cerrar('salida'); });
-    if (!/^\d+-[\w]+\.apps\.googleusercontent\.com$/.test(cliente)) return decir('El acceso todavía no está configurado.');
+    if (!/^\d+-[\w]+\.apps\.googleusercontent\.com$/.test(cliente)) return ver(true), decir('El acceso todavía no está configurado.');
     escuchar(); $('entrar').addEventListener('click', () => ir(false, true));
     const v = volver(); if (v) return void recibir(v);
     const a = aviso.lee(); aviso.pon(''); if (a === 'negada') elegir = true;
     if (!toco() && !pausa.lee() && cuantos() < 6) {
-      decir('Entrando…'); const va = () => { if (document.hidden) return; document.removeEventListener('visibilitychange', va); ir(true); };
+      decir('Entrando…'); ver(false); const va = () => { if (document.hidden) return; document.removeEventListener('visibilitychange', va); ir(true); };
       if (document.hidden) document.addEventListener('visibilitychange', va); else ir(true); return;
     }
     boton(true); decir(AVISOS[a] || (cuantos() >= 6 ? 'No se pudo entrar. Intenta de nuevo.' : ''));

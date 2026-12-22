@@ -56,6 +56,9 @@
   const vigente = q => r.fichas.find(p => p.nombre === q);
   const alProyecto = (q, p, ...c) => (vigente(q) ? h('button', { type: 'button', ...p, onclick: () => verProyecto(q) }, c) : h('div', p, c));
   const mayus = t => t.replace(/^./, c => c.toUpperCase());
+  const nom = q => (/^Sin /.test(q) ? q : q.replace(/(^|\s)(?!(?:de|del|la|las|los|y|e)\s)\p{Ll}/gu, c => c.toUpperCase()));
+  const frasear = t => (t === t.toUpperCase() && /\p{L}{4}/u.test(t) ? mayus(t.toLowerCase()).replace(/\(\p{L}/gu, c => c.toUpperCase()) : mayus(t));
+  const bancoCorto = q => { const a = q.split(' ')[0]; return r.cuentas.lista.filter(c => c.nombre.split(' ')[0] === a).length > 1 ? q : a.length < 5 ? a : mayus(a.toLowerCase()); };
   const emp = q => (q ? r.comercial(q) : ''), trato = q => (emp(q) === q ? '' : q);
   const limpio = t => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
   const vista = () => (VISTAS[location.hash.slice(1)] ? location.hash.slice(1) : 'resumen');
@@ -148,13 +151,13 @@
       punta.replaceChildren(...burbuja(xs[i])); pie.textContent = etq(xs[i], true);
       const w = punta.offsetWidth, a = punta.offsetHeight, wp = pie.offsetWidth, lado = px + 16 + w > W ? px - 16 - w : px + 16, m = pinta.libre ? 10 : 0, cx = Math.max(m, Math.min(W - wp - m, px - wp / 2));
       let gx = Math.max(0, lado), gy = Math.max(0, Math.min(py - a + 14, H - 40 - a));
-      if (pinta.arriba) { gx = Math.max(10, Math.min(W - w - 10, px - w / 2)); gy = py - a - 12; }
+      if (pinta.arriba) { gx = Math.max(10, Math.min(W - w - 10, px - w / 2)); gy = Math.max(0, py - a - 12); }
       punta.style.transform = `translate(${gx}px,${gy}px)`; pie.style.transform = `translateX(${cx}px)`;
       for (const t of textos) t.el.setAttribute('opacity', Math.abs(t.x + 18 - cx - wp / 2) < wp / 2 + 26 ? 0 : 1);
     };
     const dibujar = () => {
       W = caja.clientWidth; H = caja.clientHeight; if (!W || !H) return;
-      const libre = pinta.libre, izq = libre ? 8 : 50, paso = libre ? max / 4 : escalon(max), tope = libre ? max : Math.ceil(max / paso) * paso, aire = pinta.arriba ? 78 : 12, y = v => aire + (H - 40 - aire) * (1 - v / tope), ancho = W - izq - (libre ? izq : 8), eje = [];
+      const libre = pinta.libre, izq = libre ? 8 : 50, paso = libre ? max / 4 : escalon(max), tope = libre ? max : Math.ceil(max / paso) * paso, aire = pinta.arriba ? 92 : 12, y = v => aire + (H - 40 - aire) * (1 - v / tope), ancho = W - izq - (libre ? izq : 8), eje = [];
       if (libre) for (let k = 0; k < 5; k++) eje.push(s('path', { d: `M0 ${y(tope * k / 4)}H${W}`, stroke: 'var(--texto)', 'stroke-opacity': .045 }));
       else for (let v = 0; v <= tope; v += paso) eje.push(s('path', { d: `M${izq} ${y(v)}H${W}`, stroke: 'var(--linea2)', 'stroke-opacity': v ? .55 : 1, 'stroke-dasharray': v ? '3 5' : null }), s('text', { x: 0, y: y(v) + 4 }, corto(v)));
       const x = pinta.banda ? k => izq + ancho * (k + .5) / xs.length : k => izq + (xs.length > 1 ? ancho * k / (xs.length - 1) : ancho / 2);
@@ -225,42 +228,49 @@
   function deben() {
     const { total, hecho, grupos } = r.cobros, p = parte(hecho, hecho + total), ver = grupos.slice(0, 4), d = 'M12 122A108 108 0 0 1 228 122', w = 5;
     const arco = (ini, largo, c) => largo > 0 && s('path', { class: 'v', d, fill: 'none', stroke: c, 'stroke-width': w, 'stroke-linecap': 'round', pathLength: 100, 'stroke-dasharray': `${Math.max(.1, largo)} 200`, 'stroke-dashoffset': -ini });
-    return h('section', { class: 't-card g4' }, h('div', { class: 'cab' }, h('h2', null, 'Por cobrar'), h('a', { class: 'ver', href: '#clientes' }, 'Ver clientes')),
+    return h('section', { class: 't-card g4 cob' }, h('div', { class: 'cab' }, h('h2', null, 'Por cobrar'), h('a', { class: 'ver', href: '#clientes' }, 'Ver clientes')),
       h('div', { class: 'arco', role: 'img', 'aria-label': `${dinero(total)} por cobrar y ${dinero(hecho)} ya cobrado` }, s('svg', { viewBox: '0 0 240 130' }, s('path', { d, fill: 'none', stroke: 'var(--ficha)', 'stroke-width': w, 'stroke-linecap': 'round' }), arco(1, p >= 100 ? 98 : p - 4, 'var(--verde)'), arco(p > 0 ? p + 3 : 1, p > 0 ? 96 - p : total ? 98 : 0, 'var(--crema2)')),
         h('div', null, h('p', { class: 'cifra din', 'data-cuenta': total }, dinero(total)), h('p', { class: 's' }, hecho > 0 ? [h('span', { class: 'mas' }, `${p}% cobrado`), ', ', $$(hecho)] : total ? 'Pendiente' : 'Sin cuentas por cobrar'))),
-      h('div', { class: 'mini' }, ver.map(g => h('button', { type: 'button', onclick: () => ficha('clientes', g.nombre) }, cara(emp(g.nombre)), h('span', null, h('span', { class: 'f emp', style: 'display:block', title: emp(g.nombre) }, emp(g.nombre)), h('span', { class: 'f t p', style: 'display:block', title: trato(g.nombre) || null }, trato(g.nombre))), h('b', { class: 'debe' }, $$(g.total)), PEND()))));
+      h('div', { class: 'mini-c' }, h('div', { class: 'mini' }, ver.map(g => h('button', { type: 'button', onclick: () => ficha('clientes', g.nombre) }, cara(emp(g.nombre)), h('span', null, h('span', { class: 'f emp', style: 'display:block', title: emp(g.nombre) }, emp(g.nombre)), h('span', { class: 'f t p', style: 'display:block', title: trato(g.nombre) || null }, trato(g.nombre))), h('b', { class: 'debe' }, $$(g.total)), PEND())))));
   }
 
   function cifras() {
-    const ev = r.eventos[0], tardes = r.entregas.filter(e => e.atrasada).length;
+    const ev = r.eventos[0], E = r.entregas, tardes = E.filter(e => e.atrasada).length;
     const van = ev && ev.eq ? [...new Set(ev.eq.roles.map(m => m.nombre).filter(Boolean))] : [];
     const una = (c, i, et, val, pie, mas, gente) => h('section', { class: 't-card kpi' }, h('div', { class: 'et' }, h('span', { class: 'chip ' + c }, ic(i)), h('h2', null, et), gente && gente.length > 0 && h('span', { class: 'van', role: 'img', 'aria-label': 'Equipo: ' + gente.join(', '), title: gente.join(', ') }, gente.slice(0, 5).map(x => cara(x)))), h('p', { class: 'cifra' }, val), pie, mas);
     return h('div', { class: 'pila g12' }, una('cr', 'evento', 'Próximo evento', ev ? mayus(cuando(ev.fecha, r.hoy)) : 'Ninguno', ev ? alProyecto(ev.nombre, { class: 't p', title: ev.nombre }, `${ev.nombre}, ${fecha(ev.fecha, r.hoy)}`) : h('span', { class: 't p' }, 'Sin eventos programados'), r.eventos.slice(1, 4).map(e => alProyecto(e.nombre, { class: 't p' }, `${e.nombre}, ${fecha(e.fecha, r.hoy)}`)), van),
-      una(tardes ? 'av' : 'cr', 'entrega', 'Entregas atrasadas', String(tardes), h('span', { class: 't p' }, `${n(r.entregas.length, 'entrega pendiente', 'entregas pendientes')} en total`)));
+      una(tardes ? 'av' : 'cr', 'entrega', 'Entregas pendientes', !E.length ? 'Ninguna' : tardes ? n(tardes, 'atrasada', 'atrasadas') : `${E.length} en curso`,
+        E.length ? h('ul', { class: 'en' }, E.slice(0, 3).map(e => h('li', null, alProyecto(e.nombre, { class: 'en-f' }, h('span', { class: 'f t p', title: e.nombre }, `${e.nombre}, ${e.resta ? `${e.resta.toLowerCase()} pendiente` : e.estado.toLowerCase()}`), e.atrasada ? pill('av', `${tarde(e.fecha, r.hoy)} de atraso`) : pill('cr', mayus(cuando(e.fecha, r.hoy))))))) : h('span', { class: 't p' }, 'Todo entregado'),
+        E.length > 3 && h('a', { class: 't p', href: '#eventos' }, `Ver las ${E.length} entregas`)));
   }
 
   const cabeza = cols => h('thead', null, h('tr', null, cols.map(([t, w, c]) => h('th', { scope: 'col', class: c, style: w && `width:${w}` }, t))));
-  const quien = (nombre, bajo, alClic, fuerte) => h('button', { type: 'button', class: 'quien', onclick: alClic }, cara(nombre), h('span', null, h('span', { class: 'f n' + (fuerte ? ' emp' : ''), title: nombre }, nombre), bajo && h('span', { class: 'f t p' }, bajo)));
+  const quien = (nombre, bajo, alClic, fuerte) => h('button', { type: 'button', class: 'quien', onclick: alClic }, cara(nombre), h('span', null, h('span', { class: 'f n' + (fuerte ? ' emp' : ''), title: nombre }, fuerte ? nombre : nom(nombre)), bajo && h('span', { class: 'f t p' }, bajo)));
   function debemos() {
-    const { total, grupos, socios } = r.pagos, cuerpo = h('tbody'), cifra = h('p', { class: 'cifra' }), sub = h('p', { class: 's' });
+    const { total, grupos, socios } = r.pagos, cuerpo = h('tbody'), cifra = h('p', { class: 'cifra' }), sub = h('p', { class: 's' }), mas = h('a', { class: 'ver-mas', href: '#proveedores' });
     const llenar = () => {
       const ver = grupos.filter(g => est.filtro === 'todos' || (est.filtro === 'socios') === g.socio), max = Math.max(...ver.map(g => g.total + g.hecho), 1), v = suma(ver, g => g.partidas.length);
       cifra.replaceChildren($$({ todos: total, socios, proveedores: total - socios }[est.filtro])); sub.textContent = v ? n(v, 'pago pendiente', 'pagos pendientes') : 'Sin pagos pendientes';
-      cuerpo.replaceChildren(...(ver.length ? ver.map(g => { const con = [...new Set(g.partidas.map(x => x.concepto).filter(Boolean))].map(c => mayus(c.toLowerCase())), pr = new Set(g.partidas.map(x => x.proyecto)).size;
+      const corte = ver.length > 7 ? 6 : 7; mas.hidden = ver.length <= 7; mas.textContent = `Ver los ${ver.length} proveedores`;
+      cuerpo.replaceChildren(...(ver.length ? ver.slice(0, corte).map(g => { const con = [...new Set(g.partidas.map(x => x.concepto).filter(Boolean))].map(c => mayus(c.toLowerCase())), pr = new Set(g.partidas.map(x => x.proyecto)).size;
         return h('tr', null, h('td', null, quien(g.nombre, /^Sin /.test(g.nombre) && con.length ? con.join(', ') : `${g.socio ? 'Socio, ' : ''}${n(g.partidas.length, 'pago', 'pagos')} en ${n(pr, 'proyecto', 'proyectos')}`, () => ficha('proveedores', g.nombre))),
-          h('td', { class: 'op' }, avance(g, max)), h('td', { class: 'op d' }, h('span', { class: g.hecho ? '' : 't' }, $$(g.hecho))), h('td', { class: 'd' }, h('b', null, $$(g.total)), h('div', { class: 'solo-movil', style: 'margin-top:4px' }, PEND()))); }) : [h('tr', null, h('td', { colspan: 4, class: 't' }, 'Sin saldos pendientes.'))]));
+          h('td', { class: 'op' }, avance(g, max)), h('td', { class: 'op d' }, h('span', { class: g.hecho ? '' : 't' }, $$(g.hecho))), h('td', { class: 'd fin' }, h('b', null, $$(g.total)), h('div', { class: 'solo-movil', style: 'margin-top:4px' }, PEND()))); }) : [h('tr', null, h('td', { colspan: 4, class: 't' }, 'Sin saldos pendientes.'))]));
     };
     llenar();
     return h('section', { class: 't-card g8' }, h('div', { class: 'cab' }, h('div', null, h('h2', null, 'Por pagar'), cifra, sub), segmento([['todos', 'Todos'], ['proveedores', 'Proveedores'], ['socios', 'Socios']], est.filtro, k => { est.filtro = k; llenar(); }, 'Tipo de beneficiario')),
-      h('div', { class: 'tb' }, h('table', null, cabeza([['Proveedor', '36%'], ['Pagado y pendiente', '', 'op'], ['Pagado', '16%', 'op d'], ['Pendiente', '16%', 'd']]), cuerpo)));
+      h('div', { class: 'tb' }, h('table', null, cabeza([['Proveedor', '44%'], ['Pagado y pendiente', '', 'op'], ['Pagado', '16%', 'op d'], ['Pendiente', '16%', 'd fin']]), cuerpo)), mas);
   }
   const TONO = { alerta: 'av', pago: 'cr', cobro: 'ok', evento: 'cr', entrega: 'av' };
-  const urgente = () => h('section', { class: 't-card g4' }, h('div', { class: 'cab' }, h('h2', null, 'Prioridades')), r.importante.length ? h('ul', { class: 'lista llena' }, r.importante.map(x => { const c = [h('span', { class: 'chip ' + TONO[x.tipo] }, ic(x.tipo)), h('div', null, h('span', { class: 'f n din', title: x.titulo }, x.titulo), h('span', { class: 'f t p', title: x.detalle }, x.detalle))];
+  const urgente = () => h('section', { class: 't-card g4' }, h('div', { class: 'cab' }, h('h2', null, 'Prioridades')), r.importante.length ? h('ul', { class: 'lista pri' }, r.importante.map(x => { const c = [h('span', { class: 'chip ' + TONO[x.tipo] }, ic(x.tipo)), h('div', null, h('span', { class: 'f n din', title: x.titulo }, x.titulo), h('span', { class: 'f t p', title: x.detalle }, x.detalle))];
     return h('li', null, x.ir ? h('a', { class: 'fila', href: x.ir }, c) : x.proyecto ? alProyecto(x.proyecto, { class: 'fila' }, c) : h('button', { type: 'button', class: 'fila', onclick: () => ficha(x.vista, x.id) }, c)); })) : h('p', { class: 'vacio' }, 'Sin asuntos prioritarios.'));
-  const filaMov = m => h('li', null, alProyecto(m.proyecto, { class: 'fila' }, h('span', { class: 'chip ' + (m.signo > 0 ? 'ok' : 'ro') }, ic(m.signo > 0 ? 'entra' : 'sale')), h('div', null, h('span', { class: 'f n', title: m.que }, mayus(m.que)), h('span', { class: 'f t p' }, [!limpio(m.que).includes(limpio(m.quien)) && m.quien, m.proyecto !== m.que && m.proyecto].filter(Boolean).join(', '), m.cuenta && h('span', { class: 'cta' + ((!limpio(m.que).includes(limpio(m.quien)) && m.quien) || (m.proyecto !== m.que && m.proyecto) ? '' : ' sola'), style: `--b:${deBanco(m.cuenta)}` }, m.cuenta))), h('div', null, h('span', { class: 'n din ' + (m.signo > 0 ? 'mas' : 'menos') }, (m.signo > 0 ? '+' : '−') + dinero(m.monto)))));
-  const porFechas = xs => { const out = []; let f = ''; for (const m of xs) { if (m.fecha !== f) { f = m.fecha; const neto = suma(xs.filter(q => q.fecha === f), q => q.signo * q.monto); out.push(h('li', { class: 'dia' }, h('span', null, f === r.hoy ? 'Hoy' : mayus(fecha(f, r.hoy))), h('span', { class: 'din' }, (neto > 0 ? '+' : neto < 0 ? '−' : '') + dinero(Math.abs(neto))))); } out.push(filaMov(m)); } return out; };
-  const ultimos = () => h('section', { class: 't-card g7' }, h('div', { class: 'cab' }, h('h2', null, 'Últimos movimientos'), h('a', { class: 'ver', href: '#movimientos' }, 'Ver todos')), r.movs.length ? h('ul', { class: 'lista' }, porFechas(r.movs.slice(0, 5))) : h('p', { class: 'vacio' }, 'Sin movimientos desde septiembre.'));
-  const entregas = () => h('section', { class: 't-card g5' }, h('div', { class: 'cab' }, h('h2', null, 'Entregas pendientes'), afuera('https://twowaveshq.com/projects', { class: 'ver' }, 'Ver proyectos')), r.entregas.length ? h('ul', { class: 'lista' + (r.entregas.length > 3 ? ' llena' : '') }, r.entregas.map(e => h('li', null, alProyecto(e.nombre, { class: 'fila' }, h('div', null, h('span', { class: 'f n', title: e.nombre }, e.nombre), h('span', { class: 'f t p' }, `${emp(e.cliente) || 'Sin cliente'}, ${e.resta ? `${e.resta.toLowerCase()} pendiente` : e.estado.toLowerCase()}`)), h('div', null, e.atrasada ? pill('av', `${tarde(e.fecha, r.hoy)} de atraso`) : pill('cr', mayus(cuando(e.fecha, r.hoy)))))))) : h('p', { class: 'vacio' }, 'Sin entregas pendientes.'));
+  const filaMov = (m, dia) => {
+    const persona = m.quien && m.quien !== 'ADMINISTRADOR' && !limpio(m.que).includes(limpio(m.quien)) && nom(m.quien), sub = [persona, m.proyecto !== m.que && m.proyecto].filter(Boolean).join(', ');
+    return h('li', null, alProyecto(m.proyecto, { class: 'fila' }, h('span', { class: 'chip ' + (m.signo > 0 ? 'ok' : 'ro') }, ic(m.signo > 0 ? 'entra' : 'sale')),
+      h('div', { class: 'mv' }, h('span', { class: 'f n', title: m.que }, m.que === m.proyecto ? m.que : frasear(m.que)), h('span', { class: 'mv-s t p' }, sub && h('span', { class: 'f', title: sub }, sub), dia && h('span', { class: 'mv-d' }, m.fecha === r.hoy ? 'Hoy' : fecha(m.fecha, r.hoy)), m.cuenta && h('span', { class: 'bco', style: `--b:${deBanco(m.cuenta)}`, title: m.cuenta }, bancoCorto(m.cuenta)))),
+      h('div', null, h('span', { class: 'n din ' + (m.signo > 0 ? 'mas' : 'menos') }, (m.signo > 0 ? '+' : '−') + dinero(m.monto)))));
+  };
+  const porFechas = xs => { const out = []; let f = ''; for (const m of xs) { if (m.fecha !== f) { f = m.fecha; const suyos = xs.filter(q => q.fecha === f), neto = suma(suyos, q => q.signo * q.monto); out.push(h('li', { class: 'dia' }, h('span', null, f === r.hoy ? 'Hoy' : mayus(fecha(f, r.hoy))), suyos.length > 1 && h('span', { class: 'din', title: 'Neto del día' }, (neto > 0 ? '+' : neto < 0 ? '−' : '') + dinero(Math.abs(neto))))); } out.push(filaMov(m)); } return out; };
+  const ultimos = () => h('section', { class: 't-card g12' }, h('div', { class: 'cab' }, h('h2', null, 'Últimos movimientos'), h('a', { class: 'ver', href: '#movimientos' }, 'Ver todos')), r.movs.length ? h('ul', { class: 'lista ancha' }, r.movs.slice(0, 6).map(m => filaMov(m, true))) : h('p', { class: 'vacio' }, 'Sin movimientos desde septiembre.'));
 
   function movimientos() {
     let tope = 40; const lista = h('ul', { class: 'lista' }), desg = h('ul', { class: 'ux' }), tit = h('h2'), tot = h('p', { class: 'cifra' }), sub = h('p', { class: 's' });
@@ -285,11 +295,11 @@
   const pendientes = () => r.entregas.filter(sinEditor);
   function tarjetaEvento(e) {
     const q = e.eq, f = new Date(e.fecha + 'T12:00Z'), dia = f.toLocaleDateString('es-MX', { weekday: 'long', timeZone: 'UTC' }), falta = q ? q.falta : [], vacio = q && !q.roles.length, k = dias(r.hoy, e.fecha), prox = e.fecha === r.eventos[0].fecha;
-    const persona = m => h('li', { class: m.nombre ? (tono(m.nombre) ? 'tn' : '') : 'hueco', style: tono(m.nombre) }, m.nombre ? cara(m.nombre) : h('span', { class: 'chip av' }, ic('alerta')), h('div', null, h('span', { class: 'f n', title: m.nombre || null }, m.nombre || 'Sin asignar'), h('span', { class: 'f t p' }, m.rol)));
+    const persona = m => h('li', { class: m.nombre ? (tono(m.nombre) ? 'tn' : '') : 'hueco', style: tono(m.nombre) }, m.nombre ? cara(m.nombre) : h('span', { class: 'chip av' }, ic('alerta')), h('div', null, h('span', { class: 'f n', title: m.nombre || null }, nom(m.nombre || '') || 'Sin asignar'), h('span', { class: 'f t p' }, m.rol)));
     return h('article', { class: 't-card ev g12' + (prox ? ' prox' : '') + (falta.length || vacio ? ' alerta' : '') },
       h('header', null, h('div', { class: 'hoja' }, h('span', null, MES[+e.fecha.slice(5, 7) - 1]), h('b', null, +e.fecha.slice(8))), h('div', { class: 'ev-t' }, prox && h('p', { class: 's' }, 'Próximo evento'), h('h2', null, alProyecto(e.nombre, { class: 'lk' }, e.nombre)), h('p', { class: 's' }, [mayus(dia), q && q.lugar, emp(e.cliente)].filter(Boolean).join(', '))),
         h('div', { class: 'ev-p' }, q && (vacio ? pill('av', 'Equipo sin definir') : falta.length ? pill('av', `${falta.length} por asignar`) : pill('ok', ic('listo'), 'Equipo completo'))),
-        h('p', { class: 'cta' }, k > 1 ? [h('b', { class: 'din' }, k), h('span', null, 'días')] : h('b', null, mayus(cuando(e.fecha, r.hoy))))),
+        h('p', { class: 'cdr' }, k > 1 ? [h('b', { class: 'din' }, k), h('span', null, 'días')] : h('b', null, mayus(cuando(e.fecha, r.hoy))))),
       q && q.roles.length > 0 && h('ul', { class: 'crew' }, q.roles.map(persona)),
       !q ? h('p', { class: 's ev-n' }, 'El equipo de este evento aún no se ha sincronizado desde TwowavesHQ.') : (falta.length > 0 || vacio) ? h('div', { class: 'ev-a', role: 'status' }, ic('alerta'), h('p', null, vacio ? 'Este evento no tiene roles definidos en su presupuesto.' : `Falta asignar ${junta(falta.map(m => m.rol.toLowerCase()))}.`), afuera(e.href, { class: 'bt' }, 'Asignar en TwowavesHQ')) : null,
       q && !vacio && h('footer', null, h('span', { class: 't p' }, q.editor ? `Entrega: ${fecha(e.entrega, r.hoy)}` : `Entrega: ${fecha(e.entrega, r.hoy)}. Edición no contemplada en el presupuesto.`), alProyecto(e.nombre, { class: 'ver' }, 'Ver desglose de pagos')));
@@ -301,7 +311,7 @@
     const leidos = r.vigentes.map(p => p.eq && p.eq.leido).filter(Boolean).sort();
     if (r.entregas.length) out.push(h('section', { class: 't-card g12' }, h('div', { class: 'cab' }, h('div', null, h('h2', null, 'Pendientes de entrega'), h('p', { class: 't p' }, 'Eventos realizados y editor responsable'))),
       h('ul', { class: 'por-e' }, r.entregas.map(e => { const ed = e.eq && e.eq.editor; return h('li', null, alProyecto(e.nombre, null, h('div', null, h('span', { class: 'f n' }, e.nombre), h('span', { class: 'f t p' }, `${e.resta ? `Pendiente: ${e.resta.toLowerCase()}. ` : ''}Evento ${fecha(e.evento, r.hoy)}${e.cliente ? ', ' + emp(e.cliente) : ''}`)),
-        h('div', { class: 'por-q' }, !e.eq ? h('span', { class: 't p' }, 'Sin sincronizar') : sinEditor(e) ? pill('av', ic('alerta'), 'Editor sin asignar') : [cara(ed.nombre), h('span', { class: 'f' }, ed.nombre)]),
+        h('div', { class: 'por-q' }, !e.eq ? h('span', { class: 't p' }, 'Sin sincronizar') : sinEditor(e) ? pill('av', ic('alerta'), 'Editor sin asignar') : [cara(ed.nombre), h('span', { class: 'f' }, nom(ed.nombre))]),
         h('div', { class: 'd' }, pill(e.atrasada ? 'av' : 'nt', e.atrasada ? `${tarde(e.fecha, r.hoy)} de atraso` : `Entrega ${fecha(e.fecha, r.hoy)}`)))); }))));
     if (leidos.length) out.push(h('p', { class: 't p g12' }, `Equipo según el presupuesto de cada proyecto en TwowavesHQ, al ${fecha(leidos[0], r.hoy)}.`));
     return h('div', { class: 'red' }, out);
@@ -312,16 +322,18 @@
   }
 
   function directorio(v) {
-    const cl = v === 'clientes', lista = r[v], B = cl ? r.cobros : r.pagos, con = lista.filter(x => x.total).length, caja = h('div');
+    const cl = v === 'clientes', lista = r[v], B = cl ? r.cobros : r.pagos, caja = h('div');
+    const bajo = (t, x) => (x.historico > 0 ? [t, h('span', { class: 'en-movil' }, 'Histórico ', $$(x.historico))] : t);
     const contacto = x => x.correo || (/\d/.test(x.telefono) && x.telefono) || (x.suelto ? 'Sin asignar' : 'Sin contacto');
     const llenar = () => {
       const q = limpio(est.q.trim()), xs = lista.filter(x => limpio(x.nombre + ' ' + x.detalle).includes(q)), max = Math.max(...lista.map(x => x.total + x.hecho), 1), abre = x => () => ficha(v, x.nombre);
       caja.replaceChildren(!xs.length ? h('p', { class: 'vacio' }, `Sin resultados para “${est.q}”.`) : est.modo === 'tarjetas'
-        ? h('div', { class: 'rejilla' }, xs.map(x => h('button', { type: 'button', onclick: abre(x) }, h('span', { class: 'quien' }, cara(cl ? emp(x.nombre) : x.nombre), h('span', null, h('span', { class: 'f n' + (cl ? ' emp' : ''), title: cl ? emp(x.nombre) : x.nombre }, cl ? emp(x.nombre) : x.nombre), h('span', { class: 'f t p' }, (cl ? trato(x.nombre) : x.detalle) || contacto(x)))), h('span', null, h('span', { class: 'cifra' + (cl && x.total ? ' debe' : ''), style: `display:block;font-size:22px${x.total ? '' : ';color:var(--tenue)'}` }, $$(x.total)), h('span', { style: 'display:block;margin-top:6px' }, estado(x, cl) || pill('nt', 'Sin saldo')), h('span', { class: 's p', style: 'display:block;margin-top:10px' }, 'Ingreso histórico ', h('b', { style: 'color:var(--texto);font-weight:500' }, $$(x.historico)))))))
-        : h('div', { class: 'tb' }, h('table', null, cabeza([[cl ? 'Cliente' : 'Proveedor', cl ? '27%' : '26%'], ['Contacto', cl ? '18%' : '21%', 'op ct'], [cl ? 'Cobrado y pendiente' : 'Pagado y pendiente', '', 'op'], ['Estado', '12%', 'op es'], ['Pendiente', '12%', 'd fin'], ['Ingreso histórico', '14%', 'op d hi']]), h('tbody', null, xs.map(x => h('tr', null, h('td', null, cl ? quien(emp(x.nombre), trato(x.nombre), abre(x), true) : quien(x.nombre, x.detalle, abre(x)), x.historico > 0 && h('div', { class: 'solo-movil t p', style: 'margin:4px 0 0 48px' }, 'Histórico ', $$(x.historico))), h('td', { class: 'op ct f t' }, contacto(x)), h('td', { class: 'op' }, avance(x, max, cl)), h('td', { class: 'op' }, estado(x, cl)), h('td', { class: 'd fin' }, x.total ? h('b', { class: cl ? 'debe' : null }, $$(x.total)) : h('span', { class: 't' }, '$0'), h('div', { class: 'solo-movil', style: 'margin-top:4px' }, estado(x, cl))), h('td', { class: 'op d' }, h('span', { class: x.historico ? '' : 't' }, $$(x.historico)))))))));
+        ? h('div', { class: 'rejilla' }, xs.map(x => h('button', { type: 'button', onclick: abre(x) }, h('span', { class: 'quien' }, cara(cl ? emp(x.nombre) : x.nombre), h('span', null, h('span', { class: 'f n' + (cl ? ' emp' : ''), title: cl ? emp(x.nombre) : x.nombre }, cl ? emp(x.nombre) : nom(x.nombre)), h('span', { class: 'f t p' }, (cl ? trato(x.nombre) : x.detalle) || contacto(x)))), h('span', null, h('span', { class: 'cifra' + (cl && x.total ? ' debe' : ''), style: `display:block;font-size:22px${x.total ? '' : ';color:var(--tenue)'}` }, $$(x.total)), h('span', { style: 'display:block;margin-top:6px' }, estado(x, cl) || pill('nt', 'Sin saldo')), h('span', { class: 's p', style: 'display:block;margin-top:10px' }, 'Ingreso histórico ', h('b', { style: 'color:var(--texto);font-weight:500' }, $$(x.historico)))))))
+        : h('div', { class: 'tb' }, h('table', null, cabeza([[cl ? 'Cliente' : 'Proveedor', cl ? '27%' : '26%'], ['Contacto', cl ? '18%' : '21%', 'op ct'], [cl ? 'Cobrado y pendiente' : 'Pagado y pendiente', '', 'op'], ['Estado', '12%', 'op es'], ['Pendiente', '12%', 'd fin'], ['Ingreso histórico', '14%', 'op d hi']]), h('tbody', null, xs.map(x => h('tr', null, h('td', null, cl ? quien(emp(x.nombre), bajo(trato(x.nombre), x), abre(x), true) : quien(x.nombre, bajo(x.detalle, x), abre(x))), h('td', { class: 'op ct f t' }, contacto(x)), h('td', { class: 'op' }, avance(x, max, cl)), h('td', { class: 'op' }, estado(x, cl)), h('td', { class: 'd fin' }, x.total ? h('b', { class: cl ? 'debe' : null }, $$(x.total)) : h('span', { class: 't' }, '$0'), h('div', { class: 'solo-movil', style: 'margin-top:4px' }, estado(x, cl))), h('td', { class: 'op d' }, h('span', { class: x.historico ? '' : 't' }, $$(x.historico)))))))));
     };
     llenar();
-    return h('div', { class: 'red' }, h('section', { class: 't-card g12' }, h('div', { class: 'cab' }, h('div', null, h('h2', null, cl ? 'Por cobrar' : 'Por pagar'), h('div', { class: 'cifras' }, h('p', { class: 'cifra din', 'data-cuenta': B.total }, dinero(B.total))), h('p', { class: 's' }, `${con} de ${n(lista.length, cl ? 'cliente' : 'proveedor', cl ? 'clientes' : 'proveedores')} con saldo pendiente`), r.movs.length > 0 && h('p', { class: 's' }, `Ingreso histórico de ${cl ? 'clientes' : 'proveedores'}: `, $$(suma(lista, x => x.historico)), ` desde el ${fecha(r.movs[r.movs.length - 1].fecha, r.hoy)}`)),
+    return h('div', { class: 'red' }, h('section', { class: 't-card g12' }, h('div', { class: 'cab' }, h('div', { class: 'cf3 dir' }, h('div', null, h('h2', null, cl ? 'Por cobrar' : 'Por pagar'), h('p', { class: 'cifra din', 'data-cuenta': B.total }, dinero(B.total))),
+        r.movs.length > 0 && h('div', null, h('p', { class: 's' }, 'Ingreso histórico'), h('p', { class: 'cifra' }, $$(suma(lista, x => x.historico))), h('p', { class: 't p' }, `Desde el ${fecha(r.movs[r.movs.length - 1].fecha, r.hoy)}`))),
       h('div', { class: 'filtros' }, h('label', { class: 'busca' }, ic('buscar'), h('span', { class: 'solo' }, 'Buscar'), h('input', { id: 'buscar', type: 'search', placeholder: cl ? 'Buscar empresa o contacto' : 'Buscar proveedor', value: est.q, autocomplete: 'off', oninput: e => { est.q = e.target.value; llenar(); } })), segmento([['lista', 'Lista'], ['tarjetas', 'Tarjetas']], est.modo, k => { est.modo = k; llenar(); }, 'Formato de vista'))), caja));
   }
 
@@ -340,14 +352,14 @@
     const p = vigente(q); if (!p) return; const d = p.desglose, C = d.cliente;
     const persona = g => {
       const prov = r.proveedores.some(x => x.nombre === g.nombre), parcial = g.pendiente > 0 && g.pagado > 0, c = [g.nombre ? cara(g.nombre) : h('span', { class: 'av-c nadie', 'aria-hidden': 'true' }, '?'),
-        h('div', null, h('span', { class: 'f n', title: g.nombre || null }, g.nombre || 'Sin asignar'), h('span', { class: 'f t p', title: g.roles.join(', ') || null }, g.roles.join(', ') || (r.proveedores.find(x => x.nombre === g.nombre) || {}).detalle || 'Proveedor'), parcial && h('span', { class: 'f t p' }, 'Pagado ', $$(g.pagado), ' de ', $$(g.total))),
+        h('div', null, h('span', { class: 'f n', title: g.nombre || null }, nom(g.nombre) || 'Sin asignar'), h('span', { class: 'f t p', title: g.roles.join(', ') || null }, g.roles.join(', ') || (r.proveedores.find(x => x.nombre === g.nombre) || {}).detalle || 'Proveedor'), parcial && h('span', { class: 'f t p' }, 'Pagado ', $$(g.pagado), ' de ', $$(g.total))),
         h('div', null, g.total ? h('span', { class: 'n' }, $$(g.pendiente || g.pagado)) : h('span', { class: 't p' }, 'Sin monto registrado'), g.pendiente > 0 ? PEND() : g.pagado > 0 && pill('ok', 'Pagado'))];
       return h('li', null, prov ? h('button', { type: 'button', class: 'fila', onclick: () => ficha('proveedores', g.nombre) }, c) : h('div', { class: 'fila' }, c));
     };
     const hay = d.personas.length, seccion = (t, xs) => xs.length > 0 && [h('h3', { class: 'pf-t' }, t), h('ul', { class: 'pros caja' }, xs)];
     abrir(yo, h('div', { class: 'pf' }, p.evento ? h('div', { class: 'hoja' }, h('span', null, MES[+p.evento.slice(5, 7) - 1]), h('b', null, +p.evento.slice(8))) : h('span', { class: 'chip cr' }, ic('evento')), h('div', null, h('h2', { id: 'ficha-t' }, p.nombre), h('p', { class: 's' }, [emp(C.nombre), p.eq && p.eq.lugar, p.entrega && `entrega ${fecha(p.entrega, r.hoy)}`].filter(Boolean).join(', ')), pill(p.cerrado ? 'ok' : 'cr', p.estado))),
-      h('div', { class: 'saldo-f' }, h('p', { class: 's' }, 'Por pagar al equipo'), h('div', { class: 'cifras' }, h('p', { class: 'cifra', style: 'font-size:34px;line-height:40px' }, $$(d.pendiente)), !d.total ? pill('nt', 'Sin montos registrados') : d.pendiente ? h('span', { class: 's' }, 'de ', $$(d.total), ' acordados') : pill('ok', 'Pagado')),
-        d.total > 0 && [reparto([[d.pagado, 'verde'], [d.pendiente, 'crema2']], d.total), h('div', { class: 'tres' }, dato('Pagado', d.pagado, 'var(--verde-t)'), dato('Pendiente', d.pendiente))]),
+      h('div', { class: 'saldo-f' }, h('p', { class: 's' }, 'Por pagar al equipo'), h('div', { class: 'cifras' }, h('p', { class: 'cifra', style: 'font-size:34px;line-height:40px' }, $$(d.pendiente)), !d.total ? pill('nt', 'Sin montos registrados') : d.pendiente ? PEND() : pill('ok', 'Pagado')),
+        d.total > 0 && [reparto([[d.pagado, 'verde'], [d.pendiente, 'crema2']], d.total), h('div', { class: 'tres' }, dato('Pagado', d.pagado, 'var(--verde-t)'), dato('Total acordado', d.total))]),
       seccion(`Equipo (${hay})`, d.personas.map(persona)), !hay && h('p', { class: 'vacio' }, 'Este proyecto no tiene equipo registrado.'),
       seccion('Gastos del proyecto', d.gastos.map(g => h('li', { class: 'fila' }, h('div', null, h('span', { class: 'f' }, g.concepto)), h('div', null, h('span', { class: 'n' }, $$(g.pagado + g.pendiente)), h('span', { class: g.pendiente ? 'p falta' : 't p', style: 'display:block' }, g.pendiente ? g.pagado ? ['Pendiente ', $$(g.pendiente)] : 'Pendiente' : 'Pagado'))))),
       seccion('Otros movimientos vinculados', d.otros.map(m => h('li', { class: 'fila' }, h('div', null, h('span', { class: 'f', title: m.que }, mayus(m.que)), h('span', { class: 'f t p' }, [m.quien, fecha(m.fecha, r.hoy)].filter(Boolean).join(', '))), h('div', null, h('span', { class: 'n' }, $$(m.monto)))))),
@@ -360,15 +372,14 @@
     const nombres = [...new Set([...x.partidas.map(p => p.proyecto), ...(cl ? x.proyectos.map(p => p.nombre) : []), ...suyos.map(m => m.proyecto).filter(q => ficha1(q))])];
     const ligados = nombres.map(q => { const ps = x.partidas.filter(p => p.proyecto === q); return { q, p: ficha1(q), ps, falta: suma(ps, p => p.monto), hecho: suma(suyos.filter(m => m.proyecto === q && (cl || m.presupuesto)), m => m.monto) }; }).sort((a, b) => b.falta - a.falta || ((b.p && b.p.evento) || '').localeCompare((a.p && a.p.evento) || ''));
     const otros = cl ? suyos.filter(m => !m.proyecto).slice(0, 5) : suyos;
-    const historico = h('div', { class: 'his' }, h('p', { class: 's' }, cl ? 'Ingreso histórico del cliente' : 'Ingreso histórico con Two Waves'), h('p', { class: 'cifra' }, $$(x.historico)),
-      h('p', { class: 't p' }, suyos.length ? `${n(suyos.length, cl ? 'cobro registrado' : 'pago registrado', cl ? 'cobros registrados' : 'pagos registrados')}, ${suyos[0].fecha !== suyos[suyos.length - 1].fecha ? `del ${fecha(suyos[suyos.length - 1].fecha, r.hoy)} al ${fecha(suyos[0].fecha, r.hoy)}` : fecha(suyos[0].fecha, r.hoy)}` : cl ? 'Sin cobros registrados' : 'Sin pagos registrados'));
+    const historico = h('div', { class: 'sf-h' }, h('div', null, h('p', { class: 's' }, 'Ingreso histórico'),
+      h('p', { class: 't p' }, suyos.length ? `${n(suyos.length, cl ? 'cobro' : 'pago', cl ? 'cobros' : 'pagos')}, ${suyos[0].fecha !== suyos[suyos.length - 1].fecha ? `del ${fecha(suyos[suyos.length - 1].fecha, r.hoy)} al ${fecha(suyos[0].fecha, r.hoy)}` : fecha(suyos[0].fecha, r.hoy)}` : cl ? 'Sin cobros registrados' : 'Sin pagos registrados')), h('p', { class: 'cifra' }, $$(x.historico)));
     const proyecto = ({ q, p, ps, falta, hecho }) => h('li', { class: 'pro' }, alProyecto(q, { class: 'pro-c' }, h('span', null, h('span', { class: 'n' }, q), h('span', { class: 't p' }, p ? [!cl && emp(p.cliente), `evento ${fecha(p.evento, r.hoy)}`, p.entrega && `entrega ${fecha(p.entrega, r.hoy)}`].filter(Boolean).join(', ').replace(/^./, c => c.toUpperCase()) : 'Proyecto no registrado')), p && pill(p.cerrado ? 'ok' : 'cr', p.estado), ic('sigue')),
-      ps.map(o => h('div', { class: 'pro-l' }, h('span', null, h('span', { style: 'display:block' }, o.concepto ? mayus(o.concepto.toLowerCase()) : cl ? 'Saldo del proyecto' : 'Pago del proyecto'), PEND()), h('b', { class: cl ? 'debe' : null }, $$(o.monto)))),
-      hecho > 0 && h('div', { class: 'pro-l' }, pill('ok', cl ? 'Cobrado' : 'Pagado'), h('span', { class: cl ? 'mas' : 's' }, $$(hecho))), !falta && !hecho && h('div', { class: 'pro-l' }, h('span', { class: 't' }, 'Sin saldo')));
-    abrir(yo, h('div', { class: 'pf' }, cara(cl ? emp(nombre) : nombre, 'g'), h('div', null, h('h2', { id: 'ficha-t' }, cl ? emp(nombre) : nombre), h('p', { class: 's' }, (cl ? trato(nombre) : x.detalle) || (x.suelto ? 'Pendiente de asignar en TwowavesHQ' : cl ? 'Cliente' : 'Proveedor')))),
-      h('div', { class: 'saldo-f' }, h('p', { class: 's' }, cl ? 'Por cobrar' : 'Por pagar'), h('div', { class: 'cifras' }, h('p', { class: 'cifra' + (cl && x.total ? ' debe' : ''), style: 'font-size:34px;line-height:40px' }, $$(x.total)), estado(x, cl) || pill('nt', 'Sin saldo'))),
+      ps.map(o => h('div', { class: 'pro-l' }, h('span', { class: 'f' }, o.concepto ? mayus(o.concepto.toLowerCase()) : cl ? 'Saldo del proyecto' : 'Pago del proyecto'), PEND(), h('b', { class: cl ? 'debe' : null }, $$(o.monto)))),
+      hecho > 0 && h('div', { class: 'pro-l' }, h('span', { class: 'f' }, cl ? 'Cobros recibidos' : 'Pagos realizados'), pill('ok', cl ? 'Cobrado' : 'Pagado'), h('b', { class: 'n' }, $$(hecho))), !falta && !hecho && h('div', { class: 'pro-l' }, h('span', { class: 't' }, 'Sin saldo')));
+    abrir(yo, h('div', { class: 'pf' }, cara(cl ? emp(nombre) : nombre, 'g'), h('div', null, h('h2', { id: 'ficha-t' }, cl ? emp(nombre) : nom(nombre)), h('p', { class: 's' }, (cl ? trato(nombre) : x.detalle) || (x.suelto ? 'Pendiente de asignar en TwowavesHQ' : cl ? 'Cliente' : 'Proveedor')))),
+      h('div', { class: 'saldo-f' }, h('p', { class: 's' }, cl ? 'Por cobrar' : 'Por pagar'), h('div', { class: 'cifras' }, h('p', { class: 'cifra' + (cl && x.total ? ' debe' : ''), style: 'font-size:34px;line-height:40px' }, $$(x.total)), estado(x, cl) || pill('nt', 'Sin saldo')), historico),
       (x.correo || tel) && h('div', { class: 'pf-a' }, x.correo && h('a', { class: 'bt', href: 'mailto:' + x.correo }, 'Correo'), tel && h('a', { class: 'bt', href: 'tel:' + tel }, 'Llamar'), tel.replace(/\D/g, '').length >= 10 && afuera(`https://wa.me/${tel.replace(/\D/g, '').replace(/^(\d{10})$/, '52$1')}`, { class: 'bt' }, 'WhatsApp')),
-      historico,
       ligados.length > 0 && [h('h3', { class: 'pf-t' }, ligados.length === 1 ? 'Proyecto relacionado' : `Proyectos relacionados (${ligados.length})`), h('ul', { class: 'pros' }, ligados.map(proyecto))],
       otros.length > 0 && [h('h3', { class: 'pf-t' }, cl ? 'Movimientos sin proyecto' : 'Historial de pagos'), h('ul', { class: 'lista', style: 'margin:0' }, otros.map((m, i) => h('li', { class: 'fila', hidden: i > 4 }, h('div', null, h('span', { class: 'f n' }, m.proyecto || mayus(m.que)), h('span', { class: 'f t p' }, `${fecha(m.fecha, r.hoy)}, ${m.cuenta}`)), h('div', null, $$(m.monto))))), otros.length > 5 && h('button', { type: 'button', class: 'bt', style: 'width:100%;margin-top:12px', onclick: e => { const ul = e.currentTarget.previousElementSibling; [...ul.children].forEach(li => { li.hidden = false; }); e.currentTarget.remove(); } }, `Ver los ${otros.length} pagos`)],
       !ligados.length && !otros.length && h('p', { class: 'vacio' }, 'Sin proyectos ni movimientos desde septiembre.'));
@@ -376,23 +387,31 @@
 
   function contar(raiz) {
     if (matchMedia('(prefers-reduced-motion:reduce)').matches) return;
-    raiz.querySelectorAll('[data-cuenta]').forEach(el => { const fin = +el.dataset.cuenta, t0 = performance.now(), paso = t => { if (+el.dataset.cuenta !== fin) return; const k = Math.min(1, (t - t0) / 800); el.textContent = dinero(k < 1 ? fin * (1 - (1 - k) ** 3) : fin); if (k < 1 && el.isConnected) requestAnimationFrame(paso); }; requestAnimationFrame(paso); });
+    raiz.querySelectorAll('[data-cuenta]').forEach(el => { const fin = +el.dataset.cuenta, t0 = performance.now(), paso = t => { if (+el.dataset.cuenta !== fin) return; const k = Math.min(1, (t - t0) / 600); el.textContent = dinero(k < 1 ? fin * (1 - (1 - k) ** 3) : fin); if (k < 1 && el.isConnected) requestAnimationFrame(paso); }; requestAnimationFrame(paso); });
   }
+  const conSaldo = (v, uno, s = 's') => `${r[v].filter(x => x.total).length} de ${n(r[v].length, uno, uno + s)} con saldo pendiente.`;
   const frase = v => (v === 'resumen' ? (r.cobros.total || r.pagos.total ? ['Pendiente: ', h('b', { style: 'color:var(--texto);font-weight:600' }, $$(r.cobros.total)), ' por cobrar y ', h('b', { style: 'color:var(--texto);font-weight:600' }, $$(r.pagos.total)), ' por pagar.'] : ['Sin saldos pendientes por cobrar ni por pagar.'])
-    : [{ eventos: v === 'eventos' && fraseEventos(), movimientos: `Saldo y movimientos por cuenta ${desdeMes()}.`, clientes: 'Saldos por cobrar y proyectos relacionados por cliente.', proveedores: 'Saldos por pagar y proyectos relacionados por proveedor.' }[v]]);
-  function pintar(anima) {
+    : [{ eventos: v === 'eventos' && fraseEventos(), movimientos: `${n(r.movs.length, 'movimiento', 'movimientos')} ${desdeMes()}.`, clientes: conSaldo('clientes', 'cliente'), proveedores: conSaldo('proveedores', 'proveedor', 'es') }[v]]);
+  function esqueleto(v) {
+    const b = (w, a, c = '') => h('i', { class: 'hu ' + c, style: `width:${w};height:${a}px` }), fila = () => h('div', { class: 'hu-f' }, b('32px', 32, 'o'), h('div', null, b('46%', 12), b('28%', 10)), b('64px', 12));
+    const caja = (g, alto, ...c) => h('div', { class: 't-card ' + g, style: `min-height:${alto}px` }, c), filas = k => Array.from({ length: k }, fila), cifra = () => [b('84px', 12), b('168px', 32, 'g')];
+    return h('div', { class: 'red', 'aria-hidden': 'true' }, { resumen: () => [caja('g8 hu-h', 476, cifra(), b('100%', 260, 'x')), caja('g4 hu-h', 476, b('84px', 12), b('100%', 128, 'x'), filas(3)), h('div', { class: 'pila g12' }, caja('kpi', 122, cifra()), caja('kpi', 122, cifra())), caja('g8', 440, cifra(), filas(5)), caja('g4', 440, b('84px', 12), filas(5))],
+      movimientos: () => [caja('g12 hu-h', 440, cifra(), b('100%', 280, 'x')), caja('g7', 560, filas(8)), caja('g5', 330, cifra(), filas(3))], eventos: () => [caja('g12', 300, cifra(), filas(2)), caja('g12', 150, b('120px', 12), filas(1))] }[v]?.() || [caja('g12', 640, cifra(), filas(9))]);
+  }
+  function pintar(anima, llega) {
     const v = vista(), cont = $('vista'); limpiar.forEach(f => f()); limpiar = [];
     document.body.classList.toggle('oculto', est.oculto);
     $('titulo').textContent = VISTAS[v]; $('frase').replaceChildren(...(r ? frase(v) : []));
     $('nav').replaceChildren(...Object.entries(VISTAS).map(([k, t]) => h('a', { href: '#' + k, 'aria-current': k === v ? 'page' : null, title: t }, ic(k), h('span', null, t), r && k !== 'resumen' && h('i', k === 'eventos' && (r.eventos.some(e => e.eq && (e.eq.falta.length || !e.eq.roles.length)) || pendientes().length) ? { class: 'ojo', title: 'Hay asignaciones pendientes' } : null, k === 'movimientos' ? r.movs.length : r[k].length))));
     const sf = r && iso(r.sinc), viejo = sf && dias(sf, r.hoy) > 1;
     $('sinc').textContent = !r ? (error ? 'Sin conexión' : 'Cargando datos') : sf ? `Sincronizado ${dias(sf, r.hoy) === 0 ? 'hoy' : cuando(sf, r.hoy)}` : 'En vivo'; $('luz').className = 'punto' + (viejo || error ? ' av' : ''); $('sinc').title = sf ? `Última sincronización completa: ${fecha(sf, r.hoy)} ${(r.sinc.match(/\d\d:\d\d/) || [''])[0]}` : '';
-    const icono = ic('leer', 'ic' + (leyendo ? ' gira' : '')); $('leer').disabled = leyendo; $('leer').setAttribute('aria-label', 'Actualizar'); $('leer').replaceChildren(icono, h('span', null, leyendo ? 'Actualizando' : 'Actualizar'));
+    const icono = ic('leer', 'ic' + (leyendo ? ' gira' : '')); $('leer').disabled = leyendo || (!r && !error); $('leer').setAttribute('aria-label', 'Actualizar'); $('leer').replaceChildren(icono, h('span', null, leyendo ? 'Actualizando' : 'Actualizar'));
     $('acc').replaceChildren(...(r ? [h('button', { type: 'button', class: 'cuad', 'aria-pressed': String(est.oculto), 'aria-label': est.oculto ? 'Mostrar montos' : 'Ocultar montos', title: est.oculto ? 'Mostrar montos' : 'Ocultar montos', onclick: e => { est.oculto = !est.oculto; try { localStorage.setItem('tw-oculto', est.oculto ? '1' : '0'); } catch {} document.body.classList.toggle('oculto', est.oculto); e.currentTarget.setAttribute('aria-label', est.oculto ? 'Mostrar montos' : 'Ocultar montos'); e.currentTarget.replaceChildren(ic(est.oculto ? 'ojono' : 'ojo')); } }, ic(est.oculto ? 'ojono' : 'ojo')), h('button', { type: 'button', class: 'cuad solo-movil', 'aria-label': 'Actualizar', onclick: cargar, style: 'place-items:center' }, h('span', { style: 'display:grid;place-items:center;height:100%' }, ic('leer', 'ic' + (leyendo ? ' gira' : '')))), h('button', { type: 'button', class: 'cuad', 'aria-label': 'Salir', title: 'Salir', onclick: TW_ACCESO.salir }, ic('salir'))] : []).filter(Boolean));
     $('aviso').hidden = !(error && r); $('aviso').textContent = error && r ? `${error} Se muestran los últimos datos disponibles.` : '';
-    cont.classList.toggle('entra', !!anima);
-    if (r) { cont.replaceChildren(v === 'resumen' ? h('div', { class: 'red' }, principal(), deben(), cifras(), debemos(), urgente(), ultimos(), entregas()) : v === 'eventos' ? eventos() : v === 'movimientos' ? movimientos() : directorio(v)); [...cont.firstChild.children].forEach((e, i) => e.style.setProperty('--i', Math.min(i, 8))); if (anima) contar(cont); }
-    else cont.replaceChildren(h('div', { class: 'red' }, h('div', { class: 'esq g8' }, h('p', { style: 'font-size:18px;font-weight:500' }, error || 'Cargando información financiera'), error && h('button', { type: 'button', class: 'bt pri', onclick: cargar }, 'Reintentar')), h('div', { class: 'esq b g4' }), h('div', { class: 'esq b g12' })));
+    cont.classList.toggle('entra', !!anima && !llega); cont.classList.toggle('llega', !!llega);
+    if (r) { cont.replaceChildren(v === 'resumen' ? h('div', { class: 'red' }, principal(), deben(), cifras(), debemos(), urgente(), ultimos()) : v === 'eventos' ? eventos() : v === 'movimientos' ? movimientos() : directorio(v)); [...cont.firstChild.children].forEach((e, i) => e.style.setProperty('--i', Math.min(i, 8))); if (anima) contar(cont); }
+    else if (error) cont.replaceChildren(h('div', { class: 'esq' }, h('p', { class: 'esq-t' }, error), h('button', { type: 'button', class: 'bt pri', onclick: cargar }, 'Reintentar')));
+    else cont.replaceChildren(esqueleto(v));
   }
 
   const espera = ms => new Promise(ok => setTimeout(ok, ms)), LISTAS = Object.keys(RANGOS);
@@ -409,11 +428,11 @@
       if (e && e.code === 'sesion') return;
       error = e && e.code === 'vacio' ? 'La hoja no devolvió datos; es posible que se esté sincronizando. Intenta de nuevo en unos minutos.' : e && e.code === 'red' ? 'Google Sheets no respondió. Intenta de nuevo en unos minutos.' : 'No se pudo cargar la información financiera. Intenta de nuevo.';
     }
-    leyendo = false; const y = scrollY, foco = document.activeElement?.id; pintar(primera); if (!primera) { scrollTo(0, y); if (foco) $(foco)?.focus({ preventScroll: true }); }
+    leyendo = false; const y = scrollY, foco = document.activeElement?.id; pintar(primera, primera && !!r); if (!primera) { scrollTo(0, y); if (foco) $(foco)?.focus({ preventScroll: true }); }
   }
 
   $('leer').addEventListener('click', cargar);
-  addEventListener('hashchange', () => { if (!TW_ACCESO.viva()) return; est.q = ''; est.banco = ''; if (D.open) D.close(); pintar(true); scrollTo(0, 0); });
+  addEventListener('hashchange', () => { if (!r) return pintar(); if (!TW_ACCESO.viva()) return; est.q = ''; est.banco = ''; if (D.open) D.close(); pintar(true); scrollTo(0, 0); });
   document.addEventListener('visibilitychange', () => { if (document.hidden || !r) return; if (!TW_ACCESO.viva()) return void cargar(); if (!D.open && Date.now() - leido > 3e5) cargar(); });
-  TW_ACCESO.iniciar(cargar);
+  pintar(); TW_ACCESO.iniciar(cargar);
 }
