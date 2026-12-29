@@ -189,9 +189,9 @@
       const y0 = y(0), orilla = (p, q, hasta) => (q ? Math.min(y0, p[1] + (q[1] - p[1]) / (q[0] - p[0]) * (hasta - p[0])) : p[1]);
       for (const l of ls) { const n = l.ps.length - 1; l.linea = `M0 ${orilla(l.ps[0], l.ps[1], 0)}L${monotona(l.ps).slice(1)}L${W} ${orilla(l.ps[n], l.ps[n - 1], W)}`; }
       return { donde: i => [x(i), Math.min(...ls.map(l => l.ps[i][1]))], puntos: i => ls.map(l => [l.ps[i][1], l.t]),
-        capas: [s('defs', null, ls.map(l => s('linearGradient', { id: 'f-' + l.k, x1: 0, x2: 0, y1: 0, y2: 1 }, s('stop', { offset: 0, 'stop-color': l.c, 'stop-opacity': l.o }), s('stop', { offset: 1, 'stop-color': l.c, 'stop-opacity': 0 })))),
+        capas: [s('defs', null, ls.map(l => s('linearGradient', { id: 'f-' + l.k, x1: 0, x2: 0, y1: 0, y2: 1 }, s('stop', { offset: 0, 'stop-color': l.c, 'stop-opacity': l.o }), s('stop', { offset: 1, 'stop-color': l.c, 'stop-opacity': 0 }))), ls.length > 1 && s('mask', { id: 'hueco', maskUnits: 'userSpaceOnUse', x: 0, y: 0, width: W, height: y0 }, s('path', { d: `M0 0H${W}V${y0}H0Z`, fill: '#fff' }), s('path', { d: `${ls[1].linea}V${y0}H0Z`, fill: '#000' }))),
           s('g', { class: 'trazo' }, ls.flatMap(l => { const linea = l.linea, area = `${linea}V${y0}H0Z`;
-            return [l.k === 'egr' && s('path', { d: area, fill: 'var(--card)' }), s('path', { d: area, fill: `url(#f-${l.k})` }), s('path', { d: linea, fill: 'none', stroke: l.t, 'stroke-width': 1.5, 'stroke-linejoin': 'round' })]; }).filter(Boolean),
+            return [s('path', { d: area, fill: `url(#f-${l.k})`, mask: l.k === 'ing' && ls.length > 1 ? 'url(#hueco)' : null }), s('path', { d: linea, fill: 'none', stroke: l.t, 'stroke-width': 1.5, 'stroke-linejoin': 'round' })]; }).filter(Boolean),
             ls.length > 1 && s('path', { d: ls[0].linea, fill: 'none', stroke: ls[0].t, 'stroke-width': 1.5 }))] };
     };
     const con = xs.map((d, i) => (d.ing || d.egr ? i : -1)).filter(i => i >= 0); if (con.length) pinta.reposo = con[con.length - 1];
