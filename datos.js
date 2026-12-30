@@ -6,6 +6,8 @@ globalThis.TW = (() => {
   const DESDE = '2026-09-01';
   let SOCIOS = [];
   const RELLENO = ['ADMINISTRADOR', 'TEST USER', 'VACANTE'];
+  const FIJOS = 'Pagos fijos';
+  const ETAPAS = { Preproduccion: 'Preproducción', Produccion: 'Producción', 'En producción': 'Producción', Postproduccion: 'Postproducción', Revision: 'Revisión', Completado: 'Terminado', Delivered: 'Entregado' };
   const SIN_CLIENTE = 'Sin cliente asignado', SIN_PROV = 'Sin proveedor asignado';
   const MES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
   const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
@@ -53,7 +55,7 @@ globalThis.TW = (() => {
     for (const m of suyos.filter(m => m.signo < 0)) {
       if (!m.presupuesto) { otros.push(m); continue; }
       if (!m.quien || RELLENO.includes(m.quien) || GASTO.test(llano(m.que))) { gasto(m.que, 'pagado', m.monto); continue; }
-      const g = alguien(llano(m.quien), m.quien); g.pagado += m.monto; if (!/^pago a /i.test(m.que)) rol(g, rolDe(m.que.replace(/\s*\(abono parcial\)/i, '')));
+      const g = alguien(llano(m.quien), m.quien); g.pagado += m.monto; if (!/^(\d+ )?pagos? a /i.test(m.que)) rol(g, rolDe(m.que.replace(/\s*\(abono parcial\)/i, '')));
     }
     for (const c of cargos) if (!c.nombre && ![...gente.values()].some(g => g.roles.includes(c.rol))) rol(alguien('?' + c.crudo, ''), c.rol);
     const personas = [...gente.values()].map(g => ({ ...g, total: g.pendiente + g.pagado })).sort((a, b) => b.pendiente - a.pendiente || b.pagado - a.pagado || a.nombre.localeCompare(b.nombre, 'es'));
@@ -100,21 +102,21 @@ globalThis.TW = (() => {
     const filas = k => (d[k] || []).filter(r => r && txt(r[0]));
     const proyectos = filas('proyectos').map(r => ({
       id: txt(r[9]), nombre: txt(r[0]), cliente: txt(r[1]), evento: iso(r[4]), entrega: iso(r[6]),
-      estado: { Postproduccion: 'Postproducción', Revision: 'Revisión' }[txt(r[3])] || txt(r[3]), cerrado: /^(complet|cancel)/i.test(txt(r[3])),
-      href: /^[\w-]{8,}$/.test(txt(r[9])) ? 'https://twowaveshq.com/projects/' + txt(r[9]) : 'https://twowaveshq.com/projects',
+      estado: ETAPAS[txt(r[3])] || txt(r[3]), cerrado: /^(complet|cancel|deliver|entreg)/i.test(txt(r[3])),
+      href: /^[\w-]{8,}$/.test(txt(r[9])) ? `https://twowaveshq.com/projects/${txt(r[9])}?tab=payments` : 'https://twowaveshq.com/projects',
     }));
     const porNombre = new Map(proyectos.map(p => [p.nombre, p]));
     const partida = vacio => r => {
       const p = porNombre.get(txt(r[0])), f = iso(r[6]), c = txt(r[2]);
       return { proyecto: txt(r[0]), quien: txt(r[1]) || vacio, concepto: /^(pago a |precio de venta)/i.test(c) ? '' : c, monto: num(r[5]),
-        evento: p ? p.evento : '', href: p ? p.href : 'https://twowaveshq.com/finances', manda: (p && p.evento) || f };
+        evento: p ? p.evento : '', manda: (p && p.evento) || f };
     };
     const abiertas = (k, vacio) => filas(k).map(partida(vacio)).filter(x => x.monto > 0 && x.manda >= DESDE).sort((a, b) => b.monto - a.monto);
     const cobros = abiertas('cobrar', SIN_CLIENTE), pagos = abiertas('pagar', SIN_PROV);
     const A = d.ajustes || [], ini = A.findIndex(f => /^cobros pendientes fuera de la app/i.test(txt((f || [])[0]))), enApp = new Set([...porNombre.keys(), ...filas('cobrar').map(f => txt(f[0]))]);
     if (ini >= 0) for (const f of A.slice(ini + 1)) {
       const q = txt((f || [])[0]), monto = num((f || [])[3]);
-      if (q && monto > 0 && !enApp.has(q)) cobros.push({ proyecto: q, quien: txt(f[1]) || SIN_CLIENTE, concepto: txt(f[2]), monto, evento: '', href: 'https://twowaveshq.com/finances', manda: '' });
+      if (q && monto > 0 && !enApp.has(q)) cobros.push({ proyecto: q, quien: txt(f[1]) || SIN_CLIENTE, concepto: txt(f[2]), monto, evento: '', manda: '' });
     }
     cobros.sort((a, b) => b.monto - a.monto);
     for (const x of pagos) if (x.quien === SIN_PROV && x.concepto) {
@@ -175,7 +177,7 @@ globalThis.TW = (() => {
     clientes.sort((a, b) => b.total - a.total || b.historico - a.historico || (a.detalle || a.nombre).localeCompare(b.detalle || b.nombre, 'es'));
     proveedores.sort((a, b) => b.total - a.total || b.historico - a.historico || a.nombre.localeCompare(b.nombre, 'es'));
 
-    const sueltos = [...new Set([...pagos, ...cobros].map(x => x.proyecto))].filter(q => q && !porNombre.has(q)).map(q => ({ id: '', nombre: q, cliente: (cobros.find(x => x.proyecto === q) || {}).quien || '', evento: '', entrega: '', estado: 'Fuera de la lista de proyectos', cerrado: false, suelto: true, href: 'https://twowaveshq.com/finances', eq: null }));
+    const sueltos = [...new Set([...pagos, ...cobros].map(x => x.proyecto))].filter(q => q && q !== FIJOS && !porNombre.has(q)).map(q => ({ id: '', nombre: q, cliente: (cobros.find(x => x.proyecto === q) || {}).quien || '', evento: '', entrega: '', estado: 'Fuera de la lista de proyectos', cerrado: false, suelto: true, href: 'https://twowaveshq.com/finances?ver=' + (pagos.some(x => x.proyecto === q) ? 'pagar' : 'cobrar'), eq: null }));
     const fichas = [...vigentes, ...sueltos];
     for (const p of fichas) p.desglose = desglose(p, { pagos, cobros, movs });
     const cobradoA = q => (clientes.find(c => c.nombre === q) || { historico: 0 }).historico, pagadoA = q => (proveedores.find(p => p.nombre === q) || { historico: 0 }).historico;
@@ -209,5 +211,5 @@ globalThis.TW = (() => {
     if (sin.length) out.push({ titulo: `${dinero(suma(sin, x => x.monto))} sin proveedor asignado`, detalle: n(sin.length, 'pago pendiente', 'pagos pendientes'), tipo: 'alerta', vista: 'proveedores', id: SIN_PROV });
     return out.slice(0, 5);
   }
-  return { RANGOS, MESES, calcular, dinero, fecha, cuando, tarde, hoyMx, dias, iso, num, n, suma, MES };
+  return { RANGOS, MESES, FIJOS, calcular, dinero, fecha, cuando, tarde, hoyMx, dias, iso, num, n, suma, MES };
 })();
